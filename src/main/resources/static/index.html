@@ -693,7 +693,7 @@
   </main>
 
   <footer>
-    QuickLink &middot; Built with Java, Spring Boot, Spring Data JPA, H2 &amp; Docker
+    QuickLink &middot; Built with Java, Spring Boot, Spring Data JPA, PostgreSQL &amp; Docker
   </footer>
 
   <div class="modal-backdrop" id="analytics-modal" role="dialog" aria-modal="true">
@@ -744,6 +744,10 @@
     let links = [];
     let lastCreatedUrl = '';
     let currentQrUrl = '';
+
+    function getLiveShortUrl(shortCode) {
+      return `${window.location.origin}/${shortCode}`;
+    }
 
     function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
@@ -861,6 +865,7 @@
 
       tbody.innerHTML = filtered.map(l => {
         const st = getStatus(l);
+        const liveUrl = getLiveShortUrl(l.shortCode);
         return `
           <tr>
             <td>
@@ -874,8 +879,8 @@
             <td class="date-text">${formatDate(l.createdAt)}</td>
             <td>
               <div class="actions">
-                <button class="btn-sm" onclick="copyText(this, '${escapeHtml(l.shortUrl)}')">Copy</button>
-                <button class="btn-sm" onclick="openQr('${escapeHtml(l.shortCode)}', '${escapeHtml(l.shortUrl)}')">QR</button>
+                <button class="btn-sm" onclick="copyText(this, '${escapeHtml(liveUrl)}')">Copy</button>
+                <button class="btn-sm" onclick="openQr('${escapeHtml(l.shortCode)}', '${escapeHtml(liveUrl)}')">QR</button>
                 <button class="btn-sm" onclick="openAnalytics('${escapeHtml(l.shortCode)}')">Analytics</button>
                 <button class="btn-sm danger" onclick="deleteLink(${l.id})">Delete</button>
               </div>
@@ -886,6 +891,7 @@
 
       mobile.innerHTML = filtered.map(l => {
         const st = getStatus(l);
+        const liveUrl = getLiveShortUrl(l.shortCode);
         return `
           <div class="mobile-card">
             <div class="mobile-card-top">
@@ -898,8 +904,8 @@
               <span>Created ${formatDate(l.createdAt)}</span>
             </div>
             <div class="mobile-card-actions">
-              <button class="btn-sm" onclick="copyText(this, '${escapeHtml(l.shortUrl)}')">Copy</button>
-              <button class="btn-sm" onclick="openQr('${escapeHtml(l.shortCode)}', '${escapeHtml(l.shortUrl)}')">QR</button>
+              <button class="btn-sm" onclick="copyText(this, '${escapeHtml(liveUrl)}')">Copy</button>
+              <button class="btn-sm" onclick="openQr('${escapeHtml(l.shortCode)}', '${escapeHtml(liveUrl)}')">QR</button>
               <button class="btn-sm" onclick="openAnalytics('${escapeHtml(l.shortCode)}')">Stats</button>
               <button class="btn-sm danger" onclick="deleteLink(${l.id})">Delete</button>
             </div>
@@ -934,11 +940,12 @@
         document.getElementById('custom-alias').value = '';
         document.getElementById('expiry-days').value = '';
 
-        lastCreatedUrl = data.shortUrl;
+        const liveUrl = getLiveShortUrl(data.shortCode);
+        lastCreatedUrl = liveUrl;
         const linkEl = document.getElementById('result-link');
-        linkEl.textContent = data.shortUrl;
-        linkEl.href = data.shortUrl;
-        document.getElementById('result-qr-btn').onclick = () => openQr(data.shortCode, data.shortUrl);
+        linkEl.textContent = liveUrl;
+        linkEl.href = liveUrl;
+        document.getElementById('result-qr-btn').onclick = () => openQr(data.shortCode, liveUrl);
         document.getElementById('result-banner').classList.add('show');
 
         showToast(`Created /${data.shortCode}`);
@@ -971,11 +978,12 @@
     }
 
     function openQr(code, url) {
-      currentQrUrl = url;
+      const liveUrl = url || getLiveShortUrl(code);
+      currentQrUrl = liveUrl;
       document.getElementById('qr-title').textContent = `/${code}`;
-      document.getElementById('qr-url-text').textContent = url;
+      document.getElementById('qr-url-text').textContent = liveUrl;
       document.getElementById('qr-img').src =
-        `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+        `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(liveUrl)}`;
       document.getElementById('qr-modal').classList.add('open');
     }
 
@@ -994,8 +1002,9 @@
       try {
         const res = await fetch(`/api/urls/${encodeURIComponent(shortCode)}/analytics`);
         const data = await res.json();
+        const totalClicks = data.clickCount || (data.recentClicks ? data.recentClicks.length : 0);
         document.getElementById('modal-dest').textContent = data.originalUrl;
-        document.getElementById('modal-total').textContent = data.clickCount;
+        document.getElementById('modal-total').textContent = totalClicks;
         document.getElementById('modal-status').textContent = getStatus(data).label;
 
         if (!data.recentClicks || !data.recentClicks.length) {
